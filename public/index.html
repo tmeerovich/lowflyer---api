@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LowFlyer Frontend Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #fafafa;
+    }
+
+    h1, h2 {
+      margin-bottom: 16px;
+    }
+
+    form {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    input, button {
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .results {
+      background: #f5f5f5;
+      padding: 16px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      margin-top: 12px;
+    }
+
+    .autocomplete-wrapper {
+      position: relative;
+    }
+
+    .dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid #ccc;
+      border-top: none;
+      z-index: 10;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .dropdown-item {
+      padding: 10px;
+      cursor: pointer;
+      border-top: 1px solid #eee;
+      background: white;
+    }
+
+    .dropdown-item:hover {
+      background: #f2f2f2;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .cards {
+      display: grid;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .flight-card {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .flight-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .airline {
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .price {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .flight-details {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .detail-box {
+      background: #f9f9f9;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .detail-label {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+
+    .detail-value {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .book-link {
+      display: inline-block;
+      margin-top: 12px;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .status {
+      background: #eef5ff;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>LowFlyer Frontend Test</h1>
+
+  <div class="section">
+    <h2>Airport Search</h2>
+    <input id="placeQuery" type="text" placeholder="Type city, airport, or code" />
+    <button id="searchPlacesButton" type="button">Search Places</button>
+    <div class="results" id="placesResults">Place results will appear here...</div>
+  </div>
+
+  <div class="section">
+    <h2>Flight Search</h2>
+
+    <form id="searchForm">
+      <div class="autocomplete-wrapper">
+        <input id="origin" type="text" placeholder="Origin (type Miami, MIA, etc.)" autocomplete="off" />
+        <div id="originDropdown" class="dropdown" style="display: none;"></div>
+      </div>
+
+      <div class="autocomplete-wrapper">
+        <input id="destination" type="text" placeholder="Destination (type Atlanta, ATL, etc.)" autocomplete="off" />
+        <div id="destinationDropdown" class="dropdown" style="display: none;"></div>
+      </div>
+
+      <input id="departDate" type="date" />
+      <input id="returnDate" type="date" />
+
+      <button type="submit">Search Flights</button>
+    </form>
+
+    <div id="flightResults" class="cards"></div>
+    <div id="flightStatus" class="status">Flight results will appear here...</div>
+  </div>
+
+  <script>
+    const API_BASE = "/api/v1";
+
+    const searchPlacesButton = document.getElementById("searchPlacesButton");
+    const placeQueryInput = document.getElementById("placeQuery");
+    const placesResultsBox = document.getElementById("placesResults");
+
+    const form = document.getElementById("searchForm");
+    const flightResultsBox = document.getElementById("flightResults");
+    const flightStatusBox = document.getElementById("flightStatus");
+
+    const originInput = document.getElementById("origin");
+    const destinationInput = document.getElementById("destination");
+    const originDropdown = document.getElementById("originDropdown");
+    const destinationDropdown = document.getElementById("destinationDropdown");
+
+    async function fetchPlaces(query) {
+      const response = await fetch(`${API_BASE}/places?q=${encodeURIComponent(query)}`);
+      return await response.json();
+    }
+
+    function hideDropdown(dropdown) {
+      dropdown.style.display = "none";
+      dropdown.innerHTML = "";
+    }
+
+    function renderDropdown(dropdown, items, inputElement) {
+      if (!items.length) {
+        hideDropdown(dropdown);
+        return;
+      }
+
+      dropdown.innerHTML = "";
+
+      items.forEach((item) => {
+        const option = document.createElement("div");
+        option.className = "dropdown-item";
+        option.innerHTML = `
+          <strong>${item.code}</strong> — ${item.name}
+          <div class="muted">${item.city}, ${item.country}</div>
+        `;
+
+        option.addEventListener("click", () => {
+          inputElement.value = item.code;
+          hideDropdown(dropdown);
+        });
+
+        dropdown.appendChild(option);
+      });
+
+      dropdown.style.display = "block";
+    }
+
+    function setupAutocomplete(inputElement, dropdownElement) {
+      let timeoutId;
+
+      inputElement.addEventListener("input", () => {
+        clearTimeout(timeoutId);
+
+        const query = inputElement.value.trim();
+        if (query.length < 2) {
+          hideDropdown(dropdownElement);
+          return;
+        }
+
+        timeoutId = setTimeout(async () => {
+          try {
+            const data = await fetchPlaces(query);
+            renderDropdown(dropdownElement, data.results || [], inputElement);
+          } catch (error) {
+            hideDropdown(dropdownElement);
+          }
+        }, 300);
+      });
+
+      inputElement.addEventListener("blur", () => {
+        setTimeout(() => hideDropdown(dropdownElement), 200);
+      });
+    }
+
+    function formatStops(stops) {
+      if (stops === null || stops === undefined) return "Unknown";
+      if (stops === 0) return "Nonstop";
+      if (stops === 1) return "1 stop";
+      return `${stops} stops`;
+    }
+
+    function formatDuration(minutes) {
+      if (minutes === null || minutes === undefined) return "Unknown";
+      const hours = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      return `${hours}h ${mins}m`;
+    }
+
+    function renderFlightCards(responseData) {
+      flightResultsBox.innerHTML = "";
+
+      if (!responseData || !responseData.success) {
+        flightStatusBox.textContent = responseData?.message || "Search failed.";
+        return;
+      }
+
+      const searchData = responseData.data;
+      const results = searchData?.results || [];
+
+      flightStatusBox.textContent =
+        searchData?.message ||
+        `Showing ${results.length} result(s) from ${searchData?.provider || "provider"}.`;
+
+      if (!results.length) {
+        flightResultsBox.innerHTML = "<div class='results'>No flight results found.</div>";
+        return;
+      }
+
+      results.forEach((flight) => {
+        const card = document.createElement("div");
+        card.className = "flight-card";
+
+        card.innerHTML = `
+          <div class="flight-top">
+            <div class="airline">${flight.airline || "Unknown Airline"}</div>
+            <div class="price">${flight.price !== null ? `$${flight.price}` : "Price unavailable"}</div>
+          </div>
+
+          <div class="flight-details">
+            <div class="detail-box">
+              <div class="detail-label">Stops</div>
+              <div class="detail-value">${formatStops(flight.stops)}</div>
+            </div>
+
+            <div class="detail-box">
+              <div class="detail-label">Duration</div>
+              <div class="detail-value">${formatDuration(flight.durationMinutes)}</div>
+            </div>
+
+            <div class="detail-box">
+              <div class="detail-label">Currency</div>
+              <div class="detail-value">${flight.currency || "USD"}</div>
+            </div>
+          </div>
+
+          ${
+            flight.deepLink
+              ? `<a class="book-link" href="${flight.deepLink}" target="_blank">Book / View Deal</a>`
+              : `<div class="muted" style="margin-top: 12px;">No booking link available</div>`
+          }
+        `;
+
+        flightResultsBox.appendChild(card);
+      });
+    }
+
+    setupAutocomplete(originInput, originDropdown);
+    setupAutocomplete(destinationInput, destinationDropdown);
+
+    searchPlacesButton.addEventListener("click", async () => {
+      const q = placeQueryInput.value;
+      placesResultsBox.textContent = "Loading...";
+
+      try {
+        const response = await fetch(`${API_BASE}/places?q=${encodeURIComponent(q)}`);
+        const data = await response.json();
+        placesResultsBox.textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        placesResultsBox.textContent = "Error connecting to places API";
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const origin = originInput.value;
+      const destination = destinationInput.value;
+      const departDate = document.getElementById("departDate").value;
+      const returnDate = document.getElementById("returnDate").value;
+
+      flightResultsBox.innerHTML = "";
+      flightStatusBox.textContent = "Loading...";
+
+      try {
+        const response = await fetch(`${API_BASE}/search`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            origin,
+            destination,
+            departDate,
+            returnDate
+          })
+        });
+
+        const data = await response.json();
+        renderFlightCards(data);
+      } catch (error) {
+        flightStatusBox.textContent = "Error connecting to flight API";
+      }
+    });
+  </script>
+</body>
+</html>
